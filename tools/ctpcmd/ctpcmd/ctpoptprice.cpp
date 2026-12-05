@@ -363,8 +363,8 @@ int main(int argc, char** argv)
 	app.add_option("--flowpath", flowpath, "flow path")->envname("CTPCMD_FLOWPATH");
 	app.add_option("--config", config, "config file[brokers_opt.xml]")->envname("CTPCMD_CONFIG");
 	app.add_option("--channel", channel, "channel name")->envname("CTPCMD_CHANNEL")->required();
-	app.add_option("--user", user);
-	app.add_option("--password", password);
+	app.add_option("--user", user)->envname("CTPCMD_USER")->required();
+	app.add_option("--password", password)->envname("CTPCMD_PASSWORD")->required();
 	app.require_subcommand(1);
 
 	std::string instrument_list;

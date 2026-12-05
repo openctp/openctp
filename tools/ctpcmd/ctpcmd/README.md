@@ -204,14 +204,34 @@ SUBCOMMANDS:
 
 所有错误都是同样的 JSON 外形，只有 `rsp_code` / `rsp_message` 不同 —— 上层脚本**不需要区分"正常输出"和"错误输出"，统一按行读 JSON，判断 `rsp_code` 即可**。
 
-| rsp_code | 含义  |
-| -------- | --- |
-| `0`      | 成功  |
-| `9999`   | 错误  |
+| rsp_code | 含义       |
+| -------- | -------- |
+| `0`      | 成功       |
+| ...      | CTP柜台错误  |
+| `9999`   | ctpcmd错误 |
 
 ## 字符集
 
 ctpcmd响应的Json文本编码格式为UTF-8。
+
+## 环境变量
+
+部分参数支持从环境变量获取，以便命令参数更简洁，支持环境变量的参数有
+
+| 环境变量            | 命令行参数      | 说明          |
+| --------------- | ---------- | ----------- |
+| CTPCMD_FLOWPATH | --flowpath | Flow文件路径    |
+| CTPCMD_CONFIG   | --config   | broker配置文件名 |
+| CTPCMD_CHANNEL  | --channel  | 通道名         |
+| CTPCMD_USER     | --user     | 用户名         |
+| CTPCMD_PASSWORD | --password | 密码          |
+
+定义了相应环境变量之后，命令行就可以很简洁了，如：
+
+```shell
+ctpprice query ag2612
+ctporder buy open 1 share of SHFE.fu2701 at 3500.0
+```
 
 ## --no-pretty
 
@@ -278,7 +298,7 @@ for line in proc.stdout:
     msg = json.loads(line)
     if msg.get("event") == "DepthMarketData":
         tick = msg["data"]
-        
+
         print({
             "InstrumentID": tick["InstrumentID"],
             "LastPrice": tick["LastPrice"],

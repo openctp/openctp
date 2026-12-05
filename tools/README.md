@@ -1,4 +1,4 @@
-# tools
+# Tools
 
 时间就是金钱，效率就是生命，好的工具能够极大提升工作效率。
 
@@ -13,10 +13,6 @@ ctpcmd是一套开源的命令行程序化交易工具，包括ctporder、ctppri
 ## ctpxls
 
 ctpcmd是一个用ctpcmd工具查询交易数据并存入Excel文档以便复盘分析的工具。
-
-## ctpcommand
-
-ctpcommand工具是一个互式命令行工具，像telnet一样通过命令与ctp柜台进行交互，支持查询合约、资金、持仓、订单等
 
 ## ctpsettle
 
