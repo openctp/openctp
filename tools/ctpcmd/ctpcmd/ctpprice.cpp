@@ -10,7 +10,11 @@
 #include <vector>
 #include <algorithm>
 #include <utility>
+#include <thread>
+#include <limits>
+#include <cstdint>
 #ifdef _WIN32
+#define NOMINMAX
 #include <Windows.h>
 #else
 #include <iconv.h>
@@ -25,6 +29,7 @@
 
 enum CTPCMD
 {
+	CTPCMD_Login,
 	CTPCMD_QUERY,
 	CTPCMD_SUBSCRIBE
 };
@@ -93,13 +98,13 @@ public:
 			m_json_indent = -1;
 	}
 
-	std::string error_message(int rsp_code, const char* rsp_message)
+	std::string error_message(int code, const char* message)
 	{
 		using json = nlohmann::ordered_json;
 
 		json msg;
-		msg["rsp_code"] = rsp_code;
-		msg["rsp_message"] = GBKToUTF8(rsp_message);
+		msg["code"] = code;
+		msg["message"] = GBKToUTF8(message);
 
 		return msg.dump(m_json_indent);
 	}
@@ -112,6 +117,9 @@ public:
 
 	void OnFrontConnected()
 	{
+		// Time Begin
+		m_timebegin = std::chrono::steady_clock::now();
+
 		CThostFtdcReqUserLoginField Req{};
 		strncpy(Req.BrokerID, m_BrokerID.c_str(), sizeof(Req.BrokerID) - 1);
 		strncpy(Req.UserID, m_UserID.c_str(), sizeof(Req.UserID) - 1);
@@ -128,6 +136,39 @@ public:
 		if (pRspInfo && pRspInfo->ErrorID != 0) {
 			std::cout << error_message(pRspInfo->ErrorID, pRspInfo->ErrorMsg) << std::endl;
 			exit(0);
+		}
+
+		switch (m_cmd)
+		{
+		case CTPCMD_Login:
+		{
+			using json = nlohmann::ordered_json;
+
+			json msg;
+			msg["code"] = pRspInfo ? pRspInfo->ErrorID : 0;
+			msg["message"] = pRspInfo ? GBKToUTF8(pRspInfo->ErrorMsg) : "";
+			auto timeend = std::chrono::steady_clock::now();
+			int64_t latency = std::chrono::duration_cast<std::chrono::milliseconds>(timeend - m_timebegin).count();
+			msg["latency"] = latency;
+
+			json rsp;
+			rsp["BrokerID"] = pRspUserLogin->BrokerID;
+			rsp["UserID"] = pRspUserLogin->UserID;
+			rsp["LoginTime"] = pRspUserLogin->LoginTime;
+			rsp["SystemName"] = GBKToUTF8(pRspUserLogin->SystemName);
+			rsp["SysVersion"] = pRspUserLogin->SysVersion;
+			rsp["TradingDay"] = pRspUserLogin->TradingDay;
+
+			msg["data"] = rsp;
+
+			std::cout << msg.dump(m_json_indent) << std::endl;
+			exit(0);
+		}
+		break;
+		default:
+			//std::cout << error_message(CTPCMD_ERR_CODE_DEFAULT, "No cmd.") << std::endl;
+			//exit(0);
+			break;
 		}
 
 		// Subscribe
@@ -181,8 +222,8 @@ public:
 			if (m_prices.size() == m_instruments.size()) {
 				// All instruments reponsed.
 				json msg;
-				msg["rsp_code"] = 0;
-				msg["rsp_message"] = "";
+				msg["code"] = 0;
+				msg["message"] = "";
 
 				for (auto item : m_prices) {
 					json price;
@@ -299,8 +340,10 @@ public:
 	std::string m_BrokerID;
 	std::string m_UserID;
 	std::string m_Password;
+
 	CTPCMD m_cmd;
 	int m_json_indent;
+	std::chrono::steady_clock::time_point m_timebegin;
 
 	std::vector<std::pair<std::string, std::string>> m_instruments;
 	std::map<std::string, CThostFtdcDepthMarketDataField> m_prices;
@@ -341,9 +384,10 @@ int main(int argc, char** argv)
 	app.set_help_all_flag("--help-all", "Show full help of all subcommands");
 	app.set_version_flag("-v,--version", CTPCMD_VERSION, "show program's version and exit");
 
-	CTPCMD cmd;
+	CTPCMD cmd = CTPCMD_Login;
 	bool no_pretty_print = false;
 
+	int64_t timeout = std::numeric_limits<int64_t>::max();
 	std::string flowpath{ "" };
 	std::string config{ "brokers.xml" };
 	std::string channel;
@@ -358,12 +402,12 @@ int main(int argc, char** argv)
 	std::vector<std::pair<std::string, std::string>> instruments;
 
 	app.add_flag("--no-pretty", no_pretty_print, "no pretty json");
+	app.add_option("--timeout", timeout, "timeout(ms)")->envname("CTPCMD_TIMEOUT")->check(CLI::Range(1LL, std::numeric_limits<int64_t>::max()));
 	app.add_option("--flowpath", flowpath, "flow path")->envname("CTPCMD_FLOWPATH");
 	app.add_option("--config", config, "config file[brokers.xml]")->envname("CTPCMD_CONFIG");
 	app.add_option("--channel", channel, "channel name")->envname("CTPCMD_CHANNEL")->required();
-	app.add_option("--user", user)->envname("CTPCMD_USER")->required();
-	app.add_option("--password", password)->envname("CTPCMD_PASSWORD")->required();
-	app.require_subcommand(1);
+	app.add_option("--user", user)->envname("CTPCMD_USER");
+	app.add_option("--password", password)->envname("CTPCMD_PASSWORD");
 
 	std::string instrument_list;
 	auto cmd_query = app.add_subcommand("query", "query prices");
@@ -429,7 +473,7 @@ int main(int argc, char** argv)
 		pMdApi->RegisterFront((char*)host.c_str());
 	pMdApi->Init();
 
-	getchar();
+	std::this_thread::sleep_for(std::chrono::milliseconds(timeout));
 
-	return 0;
+	return -1;
 }

@@ -41,6 +41,8 @@ ctpprice.exe --channel SimNow-7x24 query ag2612,fu2612
 
 ```json
 {
+  "code": 0,
+  "message": "",
   "data": [
     {
       "InstrumentID": "ag2612",
@@ -56,9 +58,7 @@ ctpprice.exe --channel SimNow-7x24 query ag2612,fu2612
       "TradingDay": "20261106",
       ...
     }
-  ],
-  "rsp_code": 0,
-  "rsp_message": ""
+  ]
 }
 ```
 
@@ -72,6 +72,7 @@ ctpprice.exe [--no-pretty] [--config <file>] [--channel <name>] <query|subscribe
 
 | 参数                  | 说明                            | 默认值                  |
 | ------------------- | ----------------------------- | -------------------- |
+| `--timeout`         | 超时时间(毫秒)                      | 无限大                  |
 | `--flowpath`        | CTPAPI的Flow文件存放路径             | 默认为当前目录              |
 | `--no-pretty`       | 以单行形式输出Json报文，适合程序化场景         | 默认以美化形式输出Json报文，便于阅读 |
 | `--config <file>`   | 通道配置文件路径                      | `brokers.xml`        |
@@ -126,6 +127,8 @@ OPTIONS:
           --help-all          Show full help of all subcommands
   -v,     --version           show program's version and exit
           --no-pretty         no pretty json
+          --timeout INT:INT in [1 - 9223372036854775807] (Env:CTPCMD_TIMEOUT)
+                              timeout(ms)
           --flowpath TEXT (Env:CTPCMD_FLOWPATH)
                               flow path
           --config TEXT (Env:CTPCMD_CONFIG)
@@ -175,8 +178,8 @@ SUBCOMMANDS:
 
 ```json
 {
-"rsp_code":0,
-"rsp_message":"",
+"code":0,
+"message":"",
 "data":
 [{...},
 {...}]
@@ -193,22 +196,22 @@ SUBCOMMANDS:
 ```
 
 - `data`：查询行情响应为记录，data为数组，行情推送时为单记录，data为结构体{}，字段定义与 CTP数据结构定义完全一致
-- `rsp_code`：`0` 表示成功
-- `rsp_message`：成功时为空字符串
+- `code`：`0` 表示成功
+- `message`：成功时为空字符串
 
 ### 错误处理
 
 ```json
-{"rsp_code":9999,"rsp_message":"Disconnected."}
+{"code":9999,"message":"Disconnected."}
 ```
 
-所有错误都是同样的 JSON 外形，只有 `rsp_code` / `rsp_message` 不同 —— 上层脚本**不需要区分"正常输出"和"错误输出"，统一按行读 JSON，判断 `rsp_code` 即可**。
+所有错误都是同样的 JSON 外形，只有 `code` / `message` 不同 —— 上层脚本**不需要区分"正常输出"和"错误输出"，统一按行读 JSON，判断 `code` 即可**。
 
-| rsp_code | 含义       |
-| -------- | -------- |
-| `0`      | 成功       |
-| ...      | CTP柜台错误  |
-| `9999`   | ctpcmd错误 |
+| code   | 含义       |
+| ------ | -------- |
+| `0`    | 成功       |
+| ...    | CTP柜台错误  |
+| `9999` | ctpcmd错误 |
 
 ## 字符集
 
@@ -220,6 +223,7 @@ ctpcmd响应的Json文本编码格式为UTF-8。
 
 | 环境变量            | 命令行参数      | 说明          |
 | --------------- | ---------- | ----------- |
+| CTPCMD_TIMEOUT  | --timeout  | 超时时间        |
 | CTPCMD_FLOWPATH | --flowpath | Flow文件路径    |
 | CTPCMD_CONFIG   | --config   | broker配置文件名 |
 | CTPCMD_CHANNEL  | --channel  | 通道名         |
@@ -239,7 +243,7 @@ ctporder buy open 1 share of SHFE.fu2701 at 3500.0
 
 ```json
 > ctpprice --no-pretty --channel SimNow-7x24 query ag2612
-{"rsp_code":0,"rsp_message":"","data":[{"ExchangeID":"","InstrumentID":"ag2612","LastPrice":10122.0,"OpenPrice":10020.0,"HighestPrice":10185.0,"LowestPrice":9637.0,"ClosePrice":0.0,"SettlementPrice":0.0,"AveragePrice":148710.60385022112,"Volume":249648,"Turnover":37125304830.0,"OpenInterest":85853.0,"PreSettlementPrice":10320.0,"PreClosePrice":10015.0,"PreOpenInterest":93721.0,"UpperLimitPrice":12384.0,"LowerLimitPrice":8256.0,"ActionDay":"20261123","UpdateTime":"00:32:32","UpdateMillisec":0,"TradingDay":"20261123","BidPrice1":10120.0,"BidVolume1":6,"BidPrice2":0.0,"BidVolume2":0,"BidPrice3":0.0,"BidVolume3":0,"BidPrice4":0.0,"BidVolume4":0,"BidPrice5":0.0,"BidVolume5":0,"AskPrice1":10124.0,"AskVolume1":2,"AskPrice2":0.0,"AskVolume2":0,"AskPrice3":0.0,"AskVolume3":0,"AskPrice4":0.0,"AskVolume4":0,"AskPrice5":0.0,"AskVolume5":0}]}
+{"code":0,"message":"","data":[{"ExchangeID":"","InstrumentID":"ag2612","LastPrice":10122.0,"OpenPrice":10020.0,"HighestPrice":10185.0,"LowestPrice":9637.0,"ClosePrice":0.0,"SettlementPrice":0.0,"AveragePrice":148710.60385022112,"Volume":249648,"Turnover":37125304830.0,"OpenInterest":85853.0,"PreSettlementPrice":10320.0,"PreClosePrice":10015.0,"PreOpenInterest":93721.0,"UpperLimitPrice":12384.0,"LowerLimitPrice":8256.0,"ActionDay":"20261123","UpdateTime":"00:32:32","UpdateMillisec":0,"TradingDay":"20261123","BidPrice1":10120.0,"BidVolume1":6,"BidPrice2":0.0,"BidVolume2":0,"BidPrice3":0.0,"BidVolume3":0,"BidPrice4":0.0,"BidVolume4":0,"BidPrice5":0.0,"BidVolume5":0,"AskPrice1":10124.0,"AskVolume1":2,"AskPrice2":0.0,"AskVolume2":0,"AskPrice3":0.0,"AskVolume3":0,"AskPrice4":0.0,"AskVolume4":0,"AskPrice5":0.0,"AskVolume5":0}]}
 ```
 
 ---
@@ -314,8 +318,8 @@ for line in proc.stdout:
 Connect to 182.254.243.31:40001
 Session -1512636415 Connected
 {
-  "rsp_code": 0,
-  "rsp_message": "",
+  "code": 0,
+  "message": "",
   "data": {
     "BrokerID": "9999",
     "UserID": "058762",
@@ -337,8 +341,8 @@ Session -1512636415 Connected
 Connect to 182.254.243.31:40001
 Session -1511129087 Connected
 {
-  "rsp_code": 0,
-  "rsp_message": "",
+  "code": 0,
+  "message": "",
   "data": {
     "BrokerID": "9999",
     "UserID": "058762",
@@ -396,6 +400,10 @@ Session -1223098367 Connected
 
 ---
 
+## CTPAPI版本
+
+当前ctpcmd工具均基于CTPAPI 6.6.9及CTPOPT 3.7.3开发，可自己换用其它CTPAPI版本。
+
 ## 编译
 
 **Windows编译：**
@@ -417,6 +425,29 @@ make
 ## 下载
 
 可直接至openctp官网下载预编译程序：[ctpcmd工具链](http://www.openctp.cn/ctpcmd.html)
+
+## 延时测试
+
+ctporder、ctpprice均支持空登录执行，即不带查询、订阅等子命令，仅执行登录并输出响应信息，响应信息包含CTP柜台响应的交易日、系统名等，还包括延时信息，延时信息是登录请求与响应之间的时间差，字段为latency，单位为毫秒，与code、message字段同级，后续其它查询与下单等子命令也同样会增加延时信息。
+
+```batch
+> ctporder --channel SimNow-仿真 --user xxx --password xxx
+Connect to 182.254.243.31:30001
+Session 1701052417 Connected
+{
+  "code": 0,
+  "message": "正确",
+  "latency": 34,
+  "data": {
+    "BrokerID": "9999",
+    "UserID": "xxx",
+    "LoginTime": "10:52:19",
+    "SystemName": "TradingHosting",
+    "SysVersion": "v6.7.16_XC_20261113 16:22:17.13831.tkern",
+    "TradingDay": "20261211"
+  }
+}
+```
 
 ## License
 

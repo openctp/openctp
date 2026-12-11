@@ -10,7 +10,11 @@
 #include <vector>
 #include <algorithm>
 #include <utility>
+#include <thread>
+#include <limits>
+#include <cstdint>
 #ifdef _WIN32
+#define NOMINMAX
 #include <Windows.h>
 #else
 #include <iconv.h>
@@ -26,6 +30,7 @@
 
 enum CTPCMD
 {
+	CTPCMD_Login,
 	CTPCMD_Subscribe,
 	CTPCMD_QrySettlementInfo,
 	CTPCMD_SettlementInfoConfirm,
@@ -143,13 +148,13 @@ public:
 			m_json_indent = -1;
 	}
 
-	std::string error_message(int rsp_code, const char* rsp_message)
+	std::string error_message(int code, const char* message)
 	{
 		using json = nlohmann::ordered_json;
 
 		json msg;
-		msg["rsp_code"] = rsp_code;
-		msg["rsp_message"] = GBKToUTF8(rsp_message);
+		msg["code"] = code;
+		msg["message"] = GBKToUTF8(message);
 
 		return msg.dump(m_json_indent);
 	}
@@ -180,6 +185,9 @@ public:
 			std::cout << error_message(pRspInfo->ErrorID, pRspInfo->ErrorMsg) << std::endl;
 			exit(0);
 		}
+
+		// Time Begin
+		m_timebegin = std::chrono::steady_clock::now();
 
 		CThostFtdcReqUserLoginField Req{};
 		strncpy(Req.BrokerID, m_BrokerID.c_str(), sizeof(Req.BrokerID) - 1);
@@ -212,6 +220,31 @@ public:
 
 		switch (m_cmd)
 		{
+		case CTPCMD_Login:
+		{
+			using json = nlohmann::ordered_json;
+
+			json msg;
+			msg["code"] = pRspInfo ? pRspInfo->ErrorID : 0;
+			msg["message"] = pRspInfo ? GBKToUTF8(pRspInfo->ErrorMsg) : "";
+			auto timeend = std::chrono::steady_clock::now();
+			int64_t latency = std::chrono::duration_cast<std::chrono::milliseconds>(timeend - m_timebegin).count();
+			msg["latency"] = latency;
+
+			json rsp;
+			rsp["BrokerID"] = pRspUserLogin->BrokerID;
+			rsp["UserID"] = pRspUserLogin->UserID;
+			rsp["LoginTime"] = pRspUserLogin->LoginTime;
+			rsp["SystemName"] = GBKToUTF8(pRspUserLogin->SystemName);
+			rsp["SysVersion"] = pRspUserLogin->SysVersion;
+			rsp["TradingDay"] = pRspUserLogin->TradingDay;
+
+			msg["data"] = rsp;
+
+			std::cout << msg.dump(m_json_indent) << std::endl;
+			exit(0);
+		}
+		break;
 		case CTPCMD_Subscribe:
 			break;
 		case CTPCMD_QrySettlementInfo:
@@ -608,8 +641,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			json rsp;
 			std::string FullContent;
@@ -648,8 +681,8 @@ public:
 		using json = nlohmann::ordered_json;
 
 		json msg;
-		msg["rsp_code"] = 0;
-		msg["rsp_message"] = "";
+		msg["code"] = 0;
+		msg["message"] = "";
 
 		json rsp;
 		rsp["BrokerID"] = pSettlementInfoConfirm->BrokerID;
@@ -681,8 +714,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vSettlementInfoConfirm) {
@@ -718,8 +751,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vInvestor) {
@@ -763,8 +796,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vTradingCode) {
@@ -802,8 +835,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vTradingAccount) {
@@ -881,8 +914,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vInvestorPosition) {
@@ -960,8 +993,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vInvestorPositionDetail) {
@@ -1019,8 +1052,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vOrder) {
@@ -1112,8 +1145,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vTrade) {
@@ -1173,8 +1206,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vExchange) {
@@ -1206,8 +1239,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vProduct) {
@@ -1255,8 +1288,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vInstrument) {
@@ -1317,8 +1350,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vDepthMarketData) {
@@ -1393,8 +1426,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vInstrumentCommissionRate) {
@@ -1436,8 +1469,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vOptionInstrCommRate) {
@@ -1480,8 +1513,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vInstrumentOrderCommRate) {
@@ -1521,8 +1554,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vInstrumentMarginRate) {
@@ -1562,8 +1595,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vTransferSerial) {
@@ -1620,8 +1653,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vAccountregister) {
@@ -1668,8 +1701,8 @@ public:
 			using json = nlohmann::ordered_json;
 
 			json msg;
-			msg["rsp_code"] = 0;
-			msg["rsp_message"] = "";
+			msg["code"] = 0;
+			msg["message"] = "";
 
 			msg["data"] = json::array();
 			for (auto item : m_vTransferBank) {
@@ -1715,8 +1748,8 @@ public:
 				using json = nlohmann::ordered_json;
 
 				json msg;
-				msg["rsp_code"] = 0;
-				msg["rsp_message"] = "";
+				msg["code"] = 0;
+				msg["message"] = "";
 
 				json rsp;
 				rsp["BrokerID"] = pOrder->BrokerID;
@@ -1724,6 +1757,9 @@ public:
 				rsp["InvestorID"] = pOrder->InvestorID;
 				rsp["ExchangeID"] = pOrder->ExchangeID;
 				rsp["InstrumentID"] = pOrder->InstrumentID;
+				rsp["OrderPriceType"] = ZERO_TO_EMPTY_STR(pOrder->OrderPriceType);
+				rsp["LimitPrice"] = pOrder->LimitPrice;
+				rsp["VolumeTotalOriginal"] = pOrder->VolumeTotalOriginal;
 				rsp["FrontID"] = pOrder->FrontID;
 				rsp["SessionID"] = pOrder->SessionID;
 				rsp["OrderRef"] = pOrder->OrderRef;
@@ -1747,8 +1783,8 @@ public:
 				using json = nlohmann::ordered_json;
 
 				json msg;
-				msg["rsp_code"] = 0;
-				msg["rsp_message"] = "";
+				msg["code"] = 0;
+				msg["message"] = "";
 
 				json rsp;
 				rsp["BrokerID"] = pOrder->BrokerID;
@@ -1921,8 +1957,8 @@ public:
 
 		json msg;
 		msg["event"] = "ErrOrderInsert";
-		msg["rsp_code"] = pRspInfo->ErrorID;
-		msg["rsp_message"] = GBKToUTF8(pRspInfo->ErrorMsg);
+		msg["code"] = pRspInfo->ErrorID;
+		msg["message"] = GBKToUTF8(pRspInfo->ErrorMsg);
 
 		json rsp;
 		rsp["BrokerID"] = pInputOrder->BrokerID;
@@ -1994,8 +2030,8 @@ public:
 
 		json msg;
 		msg["event"] = "ErrOrderAction";
-		msg["rsp_code"] = pRspInfo->ErrorID;
-		msg["rsp_message"] = GBKToUTF8(pRspInfo->ErrorMsg);
+		msg["code"] = pRspInfo->ErrorID;
+		msg["message"] = GBKToUTF8(pRspInfo->ErrorMsg);
 
 		json rsp;
 		rsp["BrokerID"] = pOrderAction->BrokerID;
@@ -2093,6 +2129,7 @@ public:
 	CTPCMD m_cmd;
 	CTPCMD_Parameters m_params;
 	int m_json_indent;
+	std::chrono::steady_clock::time_point m_timebegin;
 
 	TThostFtdcDateType	m_TradingDay;
 	std::vector<CThostFtdcTradingAccountField> m_vTradingAccount;
@@ -2125,10 +2162,11 @@ int main(int argc, char** argv)
 	app.set_help_all_flag("--help-all", "Show full help of all subcommands");
 	app.set_version_flag("-v,--version", CTPCMD_VERSION, "show program's version and exit");
 
-	CTPCMD cmd;
+	CTPCMD cmd = CTPCMD_Login;
 	CTPCMD_Parameters params;
 	bool no_pretty_print = false;
 
+	int64_t timeout = std::numeric_limits<int64_t>::max();
 	std::string flowpath{ "" };
 	std::string config{ "brokers.xml" };
 	std::string channel;
@@ -2142,12 +2180,12 @@ int main(int argc, char** argv)
 	std::vector<std::string> Hosts;
 
 	app.add_flag("--no-pretty", no_pretty_print, "no pretty json");
+	app.add_option("--timeout", timeout, "timeout(ms)")->envname("CTPCMD_TIMEOUT")->check(CLI::Range(1LL, std::numeric_limits<int64_t>::max()));
 	app.add_option("--flowpath", flowpath, "flow path")->envname("CTPCMD_FLOWPATH");
 	app.add_option("--config", config, "config file[brokers.xml]")->envname("CTPCMD_CONFIG");
 	app.add_option("--channel", channel, "channel name")->envname("CTPCMD_CHANNEL")->required();
 	app.add_option("--user", user)->envname("CTPCMD_USER")->required();
 	app.add_option("--password", password)->envname("CTPCMD_PASSWORD")->required();
-	app.require_subcommand(1);
 
 	THOST_TE_RESUME_TYPE nResumeType;
 	std::string ResumeType = "quick";
@@ -2531,7 +2569,7 @@ int main(int argc, char** argv)
 		pTdApi->RegisterFront((char*)host.c_str());
 	pTdApi->Init();
 
-	getchar();
+	std::this_thread::sleep_for(std::chrono::milliseconds(timeout));
 
-	return 0;
+	return -1;
 }
