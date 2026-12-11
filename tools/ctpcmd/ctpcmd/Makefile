@@ -9,9 +9,10 @@ ALL_TARGETS = ctpprice ctpoptprice ctporder ctpoptorder
 
 ifeq ($(UNAME_S),Darwin)
     # ========== MacOS ==========
-    CXX = clang++
-    CXXFLAGS = -std=c++11 -Wall -O2 $(INC_DIRS) -ICTPAPI_MacOS
     CTP_DIR = $(CURDIR)/CTPAPI_MacOS
+
+    CXX = clang++
+    CTP_CXXFLAGS = -std=c++11 -Wall -O2 -I${CTP_DIR}
     
     # No opt support for Mac
     ALL_TARGETS = ctpprice ctporder
@@ -21,16 +22,17 @@ ifeq ($(UNAME_S),Darwin)
     TD_LIB = $(CTP_DIR)/libthosttraderapi_se.a
     COMMON_LIBS = $(CTP_DIR)/comunicationkeylib.a $(CTP_DIR)/libcrypto.a $(CTP_DIR)/libssl.a
     
-    LIBS_CTPPRICE = $(MD_LIB) $(COMMON_LIBS)
-    LIBS_CTPORDER = $(TD_LIB) $(COMMON_LIBS)
+    LIBS_CTPPRICE = $(MD_LIB) $(COMMON_LIBS) -liconv
+    LIBS_CTPORDER = $(TD_LIB) $(COMMON_LIBS) -liconv
 
 else ifeq ($(UNAME_S),Linux)
     # ========== Linux ==========
-    CXX = g++
-    CTP_CXXFLAGS = -std=c++11 -Wall -O2 $(COMMON_INC_DIRS) -I$(CTP_DIR)
-    OPT_CXXFLAGS = -std=c++11 -Wall -O2 $(COMMON_INC_DIRS) -I$(OPT_DIR)
     CTP_DIR = $(CURDIR)/CTPAPI_Linux
     OPT_DIR = $(CURDIR)/CTPOPT_Linux
+
+    CXX = g++
+    CTP_CXXFLAGS = -std=c++11 -Wall -O2 -I$(CTP_DIR)
+    OPT_CXXFLAGS = -std=c++11 -Wall -O2 -I$(OPT_DIR)
     
     # CTP LIBS
     MD_LIB = $(CTP_DIR)/thostmduserapi_se.so
@@ -84,10 +86,7 @@ endif
 
 # Common objs
 TinyXML2/tinyxml2.o: TinyXML2/tinyxml2.cpp
-	$(CXX) $(COMMON_INC_DIRS) -std=c++11 -O2 -c $< -o $@
-
-%.o: %.cpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CXX) -std=c++11 -Wall -O2 -c $(INC_DIRS) $< -o $@
 
 clean:
 	rm -f *.o TinyXML2/*.o $(ALL_TARGETS)
