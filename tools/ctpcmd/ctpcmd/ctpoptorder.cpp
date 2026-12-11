@@ -13,6 +13,7 @@
 #include <thread>
 #include <limits>
 #include <cstdint>
+#include <cfloat>
 #ifdef _WIN32
 #define NOMINMAX
 #include <Windows.h>
@@ -2169,7 +2170,7 @@ int main(int argc, char** argv)
 	std::vector<std::string> Hosts;
 
 	app.add_flag("--no-pretty", no_pretty_print, "no pretty json");
-	app.add_option("--timeout", timeout, "timeout(ms)")->envname("CTPCMD_TIMEOUT")->check(CLI::Range(1LL, std::numeric_limits<int64_t>::max()));
+	app.add_option("--timeout", timeout, "timeout(ms)")->envname("CTPCMD_TIMEOUT")->check(CLI::Range(static_cast<int64_t>(1), std::numeric_limits<int64_t>::max()));
 	app.add_option("--flowpath", flowpath, "flow path")->envname("CTPCMD_FLOWPATH");
 	app.add_option("--config", config, "config file[brokers_opt.xml]")->envname("CTPCMD_CONFIG");
 	app.add_option("--channel", channel, "channel name")->envname("CTPCMD_CHANNEL")->required();
